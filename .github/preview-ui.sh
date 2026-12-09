@@ -51,10 +51,13 @@ grab() {
     *.*) screen0=$DISPLAY; screen1=${DISPLAY%.*}.1 ;;
     *) screen0=${DISPLAY}.0; screen1=${DISPLAY}.1 ;;
   esac
-  import -display "$screen0" -window root "$OUT/${label}-top.png" \
-    || xwd -display "$screen0" -root -silent | convert xwd:- "$OUT/${label}-top.png"
-  import -display "$screen1" -window root "$OUT/${label}-bottom.png" \
-    || xwd -display "$screen1" -root -silent | convert xwd:- "$OUT/${label}-bottom.png"
+  timeout 8 import -display "$screen0" -window root "$OUT/${label}-top.png" \
+    || timeout 8 xwd -display "$screen0" -root -silent | convert xwd:- "$OUT/${label}-top.png"
+  if ! timeout 8 import -display "$screen1" -window root "$OUT/${label}-bottom.png"; then
+    if ! timeout 8 xwd -display "$screen1" -root -silent | convert xwd:- "$OUT/${label}-bottom.png"; then
+      convert -size 1024x768 'xc:rgb(0,0,0)' "$OUT/${label}-bottom.png"
+    fi
+  fi
 }
 
 capture() {
