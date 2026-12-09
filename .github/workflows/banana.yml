@@ -7,25 +7,19 @@ on:
 
 jobs:
   banana:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install aarch64 SDL and curl
+      - name: Install SDL and curl
         run: |
-          sudo dpkg --add-architecture arm64
-          cat <<'EOF' | sudo tee /etc/apt/sources.list.d/arm64.list
-          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports/ noble main universe
-          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports/ noble-updates main universe
-          EOF
-          sudo sed -i 's/^Types: deb$/Types: deb\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu pkg-config \
-            libsdl2-dev:arm64 libsdl2-ttf-dev:arm64 libsdl2-image-dev:arm64 \
-            libcurl4-openssl-dev:arm64
+          sudo apt-get install -y gcc pkg-config binutils \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev \
+            libcurl4-openssl-dev
 
       - name: Build
-        run: make banana
+        run: make banana CROSS=
 
       - name: Pack /data addon
         run: |
@@ -36,7 +30,7 @@ jobs:
           cp BANANA.md LICENSE dist/weread/
           # 交叉编译产物在本机不能 ldd。按 NEEDED 从 arm64 库目录拷贝，跳过系统基础库。
           copy_needed() {
-            aarch64-linux-gnu-readelf -d "$1" | sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' | while read -r soname; do
+            readelf -d "$1" | sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' | while read -r soname; do
               case "$soname" in
                 libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|ld-linux*) continue ;;
               esac
