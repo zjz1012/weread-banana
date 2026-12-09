@@ -1,6 +1,6 @@
 #!/bin/sh
-# 在 GitHub 的虚拟屏幕上跑真实界面并截图。
-# 书架没有微信登录，用本地示例书目；登录页走程序自己的界面。
+# 虚拟机开两块 1024x768 屏幕，对应掌机的上屏和下屏。
+# 程序只会在第一块上画窗口。书架用示例书，登录页走真实界面。
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 BIN=$ROOT/build/banana/bin/weread
@@ -30,9 +30,9 @@ prepare_shelf() {
   "state": {
     "shelf": {
       "books": [
-        {"bookId": "1001", "title": "三体"},
-        {"bookId": "1002", "title": "活着"},
-        {"bookId": "1003", "title": "百年孤独"}
+        {"bookId": "1001", "title": "三体", "cover": "local://1001"},
+        {"bookId": "1002", "title": "活着", "cover": "local://1002"},
+        {"bookId": "1003", "title": "百年孤独", "cover": "local://1003"}
       ],
       "bookReaderUrls": [
         {"bId": "1001"},
@@ -45,34 +45,61 @@ prepare_shelf() {
 EOF
 }
 
+grab() {
+  label=$1
+  case "$DISPLAY" in
+    *.*) screen0=$DISPLAY; screen1=${DISPLAY%.*}.1 ;;
+    *) screen0=${DISPLAY}.0; screen1=${DISPLAY}.1 ;;
+  esac
+  import -display "$screen0" -window root "$OUT/${label}-top.png" \
+    || xwd -display "$screen0" -root -silent | convert xwd:- "$OUT/${label}-top.png"
+  import -display "$screen1" -window root "$OUT/${label}-bottom.png" \
+    || xwd -display "$screen1" -root -silent | convert xwd:- "$OUT/${label}-bottom.png"
+}
+
 capture() {
   name=$1
   data=$2
   proxy=$3
   delay=$4
-  extra=$5
-  xvfb-run -a -s '-screen 0 1024x768x24' \
+  mode=$5
+  xvfb-run -a -s '-screen 0 1024x768x24 -screen 1 1024x768x24' \
     sh -c 'export SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software WEREAD_WINDOWED=1
            export http_proxy="$1" https_proxy="$1"
            "$2" --data "$3" --font "$4" --platform banana ui >/tmp/weread-ui.log 2>&1 &
            pid=$!
            sleep "$5"
-           import -window root "$6" || xwd -root -silent | convert xwd:- "$6"
-           if [ -n "$7" ]; then
+           sh "$6" grab-only "$7"
+           if [ "$8" = qr ]; then
              xdotool key Return || true
              sleep 8
-             import -window root "$8" || xwd -root -silent | convert xwd:- "$8"
+             sh "$6" grab-only "$7-qr"
+           fi
+           if [ "$8" = shelf ]; then
+             xdotool key Right || true
+             sleep 1
+             sh "$6" grab-only "$7-next"
+             xdotool key y || true
+             sleep 1
+             sh "$6" grab-only "$7-settings"
            fi
            kill "$pid" >/dev/null 2>&1 || true
            wait "$pid" || true
-           echo "----- $6 -----"
+           echo "----- $7 -----"
            cat /tmp/weread-ui.log || true' \
-    sh "$proxy" "$BIN" "$data" "$FONT" "$delay" "$OUT/$name.png" "$extra" "$OUT/${name}-qr.png"
+    sh "$proxy" "$BIN" "$data" "$FONT" "$delay" "$0" "$name" "$mode"
 }
+
+# capture 的内层 sh "$0" 会再次执行本脚本。用第一个参数区分截图动作。
+if [ "${1:-}" = grab-only ]; then
+  shift
+  grab "$1"
+  exit 0
+fi
 
 SHELF=$(mktemp -d)
 LOGIN=$(mktemp -d)
 prepare_shelf "$SHELF"
-capture shelf "$SHELF" "http://127.0.0.1:9" 5 ""
+capture shelf "$SHELF" "http://127.0.0.1:9" 5 shelf
 capture login "$LOGIN" "" 12 qr
 ls -lh "$OUT"
