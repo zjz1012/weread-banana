@@ -30,18 +30,20 @@ jobs:
           cp BANANA.md LICENSE dist/weread/
           # 交叉编译产物在本机不能 ldd。按 NEEDED 从 arm64 库目录拷贝，跳过系统基础库。
           copy_needed() {
-            readelf -d "$1" | sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' | while read -r soname; do
+            readelf -d "$1" | sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' > /tmp/needed.txt || true
+            while read -r soname; do
+              [ -n "$soname" ] || continue
               case "$soname" in
                 libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|ld-linux*) continue ;;
               esac
-              if ls dist/weread/lib/"$soname"* >/dev/null 2>&1; then
+              if [ -e "dist/weread/lib/$soname" ]; then
                 continue
               fi
               found=$(find /usr/lib/aarch64-linux-gnu -name "$soname" | head -n 1)
               if [ -n "$found" ]; then
-                cp -a "$found" dist/weread/lib/
+                cp -a "$(readlink -f "$found")" "dist/weread/lib/$soname"
               fi
-            done
+            done < /tmp/needed.txt
           }
           copy_needed dist/weread/weread
           for _ in 1 2 3 4; do
