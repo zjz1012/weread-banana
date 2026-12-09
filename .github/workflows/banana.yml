@@ -21,6 +21,11 @@ jobs:
       - name: Build
         run: make banana CROSS=
 
+      - name: Screenshot the UI
+        run: |
+          sudo apt-get install -y xvfb x11-apps imagemagick fonts-wqy-microhei xdotool
+          sh .github/preview-ui.sh
+
       - name: Pack /data addon
         run: |
           mkdir -p dist/weread/lib dist/weread/assets
@@ -59,3 +64,8 @@ jobs:
         with:
           name: weread-banana
           path: dist/weread-banana.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weread-ui-preview
+          path: dist/preview/*.png

@@ -62,7 +62,8 @@ int ui_runtime_boot(UiRuntime *runtime, ApiContext *ctx,
     }
 
     runtime->window = SDL_CreateWindow("WeRead", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       1024, 768, SDL_WINDOW_FULLSCREEN_DESKTOP);
+                                       1024, 768,
+                                       getenv("WEREAD_WINDOWED") ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     runtime->renderer = SDL_CreateRenderer(runtime->window, -1,
                                            SDL_RENDERER_ACCELERATED |
                                            SDL_RENDERER_PRESENTVSYNC |
