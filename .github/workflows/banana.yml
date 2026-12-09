@@ -1,0 +1,63 @@
+name: BananaOS build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  banana:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install aarch64 SDL and curl
+        run: |
+          sudo dpkg --add-architecture arm64
+          cat <<'EOF' | sudo tee /etc/apt/sources.list.d/arm64.list
+          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports/ noble main universe
+          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports/ noble-updates main universe
+          EOF
+          sudo sed -i 's/^Types: deb$/Types: deb\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu pkg-config \
+            libsdl2-dev:arm64 libsdl2-ttf-dev:arm64 libsdl2-image-dev:arm64 \
+            libcurl4-openssl-dev:arm64
+
+      - name: Build
+        run: make banana
+
+      - name: Pack /data addon
+        run: |
+          mkdir -p dist/weread/lib dist/weread/assets
+          cp build/banana/bin/weread dist/weread/weread
+          cp -a assets/. dist/weread/assets/
+          cp packaging/banana/WeRead.sh dist/weread/WeRead.sh
+          cp BANANA.md LICENSE dist/weread/
+          # 交叉编译产物在本机不能 ldd。按 NEEDED 从 arm64 库目录拷贝，跳过系统基础库。
+          copy_needed() {
+            aarch64-linux-gnu-readelf -d "$1" | sed -n 's/.*\[\(lib[^]]*\)\].*/\1/p' | while read -r soname; do
+              case "$soname" in
+                libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|ld-linux*) continue ;;
+              esac
+              if ls dist/weread/lib/"$soname"* >/dev/null 2>&1; then
+                continue
+              fi
+              found=$(find /usr/lib/aarch64-linux-gnu -name "$soname" | head -n 1)
+              if [ -n "$found" ]; then
+                cp -a "$found" dist/weread/lib/
+              fi
+            done
+          }
+          copy_needed dist/weread/weread
+          for _ in 1 2 3 4; do
+            for so in dist/weread/lib/*; do
+              [ -f "$so" ] && copy_needed "$so"
+            done
+          done
+          chmod +x dist/weread/weread dist/weread/WeRead.sh
+          tar -C dist -czf dist/weread-banana.tar.gz weread
+          ls -lh dist/weread-banana.tar.gz dist/weread/lib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weread-banana
+          path: dist/weread-banana.tar.gz

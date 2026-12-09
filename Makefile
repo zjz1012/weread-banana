@@ -110,6 +110,17 @@ ifeq ($(PLATFORM),tg5040)
     $(TG5040_SDK_USR)/lib/libcrypto.so.1.1 \
     $(TG5040_SDK_USR)/lib/libz.so \
     -ldl -lpthread
+else ifeq ($(PLATFORM),banana)
+  # BananaOS on RG DS / RG DS Plus: system libcurl and SDL, no TrimUI SDK.
+  # Haptics and Brick button maps stay off unless --platform tg5040.
+  CROSS ?= aarch64-linux-gnu-
+  CC := $(CROSS)gcc
+  BANANA_PKG_CONFIG_LIBDIR ?= /usr/lib/aarch64-linux-gnu/pkgconfig
+  SDL_CFLAGS := $(shell PKG_CONFIG_LIBDIR=$(BANANA_PKG_CONFIG_LIBDIR) pkg-config --cflags sdl2 SDL2_ttf SDL2_image)
+  SDL_LIBS := $(shell PKG_CONFIG_LIBDIR=$(BANANA_PKG_CONFIG_LIBDIR) pkg-config --libs sdl2 SDL2_ttf SDL2_image)
+  CURL_CFLAGS := $(shell PKG_CONFIG_LIBDIR=$(BANANA_PKG_CONFIG_LIBDIR) pkg-config --cflags libcurl)
+  CURL_LIBS := $(shell PKG_CONFIG_LIBDIR=$(BANANA_PKG_CONFIG_LIBDIR) pkg-config --libs libcurl)
+  COMMON_LDFLAGS += -Wl,-rpath,'$$ORIGIN/lib'
 else
   $(error Unsupported PLATFORM '$(PLATFORM)')
 endif
@@ -129,7 +140,7 @@ HOST_CFLAGS += -MMD -MP
 	doctor-release doctor-nextui doctor-stock doctor-crossmix \
 	package package-tg5040 package-nextui package-stock package-crossmix package-all \
 	package-audit-nextui package-audit-stock package-audit-crossmix package-audit-all \
-	nextui-release stock-release crossmix-release print-config test-host test-smoke \
+	nextui-release stock-release crossmix-release banana print-config test-host test-smoke \
 	test-nextui-launch-smoke test-package-audit-smoke
 
 all: $(TARGET_PATH)
@@ -192,6 +203,9 @@ $(HOST_BIN_DIR)/test_%: $(HOST_OBJ_DIR)/tests/host/test_%.o $(HOST_TEST_SUPPORT_
 
 tg5040:
 	$(MAKE) PLATFORM=tg5040 all
+
+banana:
+	$(MAKE) PLATFORM=banana all
 
 test-host: $(HOST_TEST_BINS)
 	@set -e; \
