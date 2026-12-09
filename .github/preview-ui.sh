@@ -66,7 +66,7 @@ capture() {
   proxy=$3
   delay=$4
   mode=$5
-  xvfb-run -a -s '-screen 0 1024x768x24 -screen 1 1024x768x24' \
+  timeout 90 xvfb-run -a -s '-screen 0 1024x768x24 -screen 1 1024x768x24' \
     sh -c 'export SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software WEREAD_WINDOWED=1
            export http_proxy="$1" https_proxy="$1"
            "$2" --data "$3" --font "$4" --platform banana ui >/tmp/weread-ui.log 2>&1 &
@@ -86,8 +86,7 @@ capture() {
              sleep 1
              sh "$6" grab-only "$7-settings"
            fi
-           kill "$pid" >/dev/null 2>&1 || true
-           wait "$pid" || true
+           kill -9 "$pid" >/dev/null 2>&1 || true
            echo "----- $7 -----"
            cat /tmp/weread-ui.log || true' \
     sh "$proxy" "$BIN" "$data" "$FONT" "$delay" "$0" "$name" "$mode"
