@@ -1,6 +1,8 @@
 name: BananaOS build
 
 on:
+  push:
+    branches: [banana]
   workflow_dispatch:
 
 jobs:
